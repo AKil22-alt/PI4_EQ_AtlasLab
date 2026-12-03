@@ -1,4 +1,4 @@
-# PoC Integrador
+# Mobile Integrador
 
 Repositório contendo a Prova de Conceito (PoC) do projeto Integrador. 
 
