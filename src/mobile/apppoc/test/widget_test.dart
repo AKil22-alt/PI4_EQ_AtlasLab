@@ -1,8 +1,13 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:apppoc/models/patrimonio_model.dart';
 import 'package:apppoc/screen/Home.dart';
 import 'package:apppoc/screen/Scanner.dart';
+import 'package:apppoc/services/api_service.dart';
 
 void main() {
   test('PatrimonioModel parses dados.json correctly', () {
@@ -92,7 +97,16 @@ void main() {
     testWidgets('TelaHome exibe mensagem de boas-vindas e identificação do AtlasLab', (WidgetTester tester) async {
       await tester.pumpWidget(const MaterialApp(home: TelaHome()));
 
-      expect(find.text('AtlasLab'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Image &&
+              widget.image is AssetImage &&
+              (widget.image as AssetImage).assetName ==
+                  'assets/images/logo-atlaslab-semfundo.png',
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Bem-vindo!'), findsOneWidget);
     });
 
@@ -111,6 +125,37 @@ void main() {
       expect(find.byIcon(Icons.science_rounded), findsWidgets);
       expect(find.byIcon(Icons.qr_code_scanner_rounded), findsWidgets);
       expect(find.byIcon(Icons.report_problem_rounded), findsWidgets);
+    });
+
+    testWidgets('botão Laboratórios navega para a tela conectada à API', (tester) async {
+      final api = ApiService(
+        baseUrl: 'http://teste/api',
+        client: MockClient((request) async {
+          expect(request.url.path, '/api/salas/');
+          return http.Response(
+            jsonEncode([
+              {
+                'id_sala': 7,
+                'nome': 'Lab B-111',
+                'numero_ta': 111,
+                'localizacao': 'B-111',
+              },
+            ]),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }),
+      );
+      await tester.pumpWidget(MaterialApp(home: TelaHome(api: api)));
+
+      final botaoLaboratorios = find.text('Laboratórios').first;
+      await tester.ensureVisible(botaoLaboratorios);
+      await tester.tap(botaoLaboratorios);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pesquisar laboratório'), findsOneWidget);
+      expect(find.text('Lab B-111'), findsOneWidget);
+      expect(find.text('Ver Ativos'), findsOneWidget);
     });
 
     testWidgets('TelaHome exibe seção de últimas atividades e permite pesquisar', (WidgetTester tester) async {

@@ -283,6 +283,55 @@ void main() {
       final naoEncontrado = await api.buscarAtivoPorQrCode('INEXISTENTE');
       expect(naoEncontrado, isNull);
     });
+
+    test('lista laboratórios, filtra ativos pela sala e envia movimentação', () async {
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/salas/') {
+          expect(request.method, 'GET');
+          return http.Response(
+            jsonEncode([
+              {
+                'id_sala': 7,
+                'nome': 'Lab B-111',
+                'numero_ta': 111,
+                'localizacao': 'B-111',
+              },
+            ]),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        if (request.url.path == '/api/ativos/') {
+          expect(request.url.queryParameters['sala'], '7');
+          return http.Response('[]', 200);
+        }
+        if (request.url.path == '/api/ativos/12/movimentar/') {
+          expect(request.method, 'POST');
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          expect(body['sala_id'], 7);
+          expect(body['justificativa'], 'Transferência para calibração');
+          expect(body['previsao_data_hora'], '2026-09-11T00:00:00.000Z');
+          return http.Response('{}', 201);
+        }
+        return http.Response('Not Found', 404);
+      });
+      final api = ApiService(
+        baseUrl: 'http://teste/api',
+        client: mockClient,
+      );
+
+      final salas = await api.listarSalas();
+      expect(salas.single.idSala, 7);
+      expect(salas.single.localizacao, 'B-111');
+      expect(await api.listarAtivos(salaId: 7), isEmpty);
+
+      await api.movimentarAtivo(
+        ativoId: 12,
+        salaId: 7,
+        dataMovimentacao: DateTime(2026, 9, 11),
+        justificativa: ' Transferência para calibração ',
+      );
+    });
   });
 
   group('CadastroScreen Widget Tests', () {

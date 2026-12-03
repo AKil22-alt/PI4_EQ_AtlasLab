@@ -7,8 +7,8 @@ abstract class AppTheme {
     useMaterial3: true,
     scaffoldBackgroundColor: AppColors.backgroundColor,
     colorScheme: const ColorScheme.light(
-      primary: AppColors.mainColor,
-      secondary: AppColors.fundoCards,
+      primary: Color.fromARGB(255, 201, 0, 0),
+      secondary: Color.fromARGB(255, 247, 96, 96),
       surface: AppColors.backgroundColor,
       onPrimary: AppColors.textOnMain,
       onSecondary: AppColors.textPrimary,

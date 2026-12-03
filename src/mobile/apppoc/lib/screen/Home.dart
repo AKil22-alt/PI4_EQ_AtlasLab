@@ -1,5 +1,6 @@
 // ignore_for_file: file_names
 import 'package:apppoc/screen/ScannerScreen.dart';
+import 'package:apppoc/screen/LabsScreen.dart';
 import 'package:apppoc/screen/login_screen.dart';
 import 'package:apppoc/services/api_service.dart';
 import 'package:apppoc/ui/_core/app_colors.dart';
@@ -208,12 +209,18 @@ class _TelaHomeState extends State<TelaHome> {
     );
   }
 
-  void _abrirLaboratoriosModal() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => _buildLaboratoriosSheet(ctx),
+  void _navegarParaLaboratorios() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LabsScreen(
+          api: widget.api ?? ApiService(),
+          onNavigate: (index) {
+            Navigator.pop(context);
+            _onBottomNavTapped(index);
+          },
+        ),
+      ),
     );
   }
 
@@ -245,7 +252,7 @@ class _TelaHomeState extends State<TelaHome> {
         break;
       case 3:
         // Laboratórios
-        _abrirLaboratoriosModal();
+        _navegarParaLaboratorios();
         break;
       case 4:
         // Reporte
@@ -370,34 +377,12 @@ class _TelaHomeState extends State<TelaHome> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   // Logo / Identificação AtlasLab
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(7),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.35),
-                          ),
-                        ),
-                        child: const Icon(
-                          Icons.science_rounded,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      const Text(
-                        'AtlasLab',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ],
+                  Image.asset(
+                    'assets/images/logo-atlaslab-semfundo.png',
+                    height: 36,
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.high,
+                    semanticLabel: 'AtlasLab',
                   ),
 
                   // Ícones de Perfil e Logout
@@ -627,7 +612,7 @@ class _TelaHomeState extends State<TelaHome> {
                 icone: Icons.science_rounded,
                 corIcone: const Color(0xFF1565C0),
                 corFundoIcone: const Color(0xFFE3F2FD),
-                onTap: _abrirLaboratoriosModal,
+                onTap: _navegarParaLaboratorios,
               ),
             ),
           ],

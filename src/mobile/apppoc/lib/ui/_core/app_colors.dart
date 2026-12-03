@@ -6,12 +6,12 @@ import 'package:flutter/material.dart';
 abstract class AppColors {
   // Cores base do projeto
   static const Color backgroundColor = Color.fromARGB(255, 255, 254, 255);
-  static const Color mainColor = Color.fromARGB(255, 255, 89, 89);
-  static const Color fundoCards = Color.fromARGB(255, 255, 193, 193);
+  static const Color mainColor = Color.fromARGB(255, 201, 0, 0);
+  static const Color fundoCards = Color.fromARGB(255, 255, 62, 62);
 
   // Variações e cores complementares para padronização
-  static const Color mainColorDark = Color(0xFFD32F2F);
-  static const Color mainColorLight = Color(0xFFFF8B8B);
+  static const Color mainColorDark = Color.fromARGB(255, 197, 13, 13);
+  static const Color mainColorLight = Color.fromARGB(255, 255, 61, 61);
   static const Color fundoCardsClaro = Color(0xFFFFF0F0);
   static const Color borderCard = Color(0xFFFFB4B4);
   

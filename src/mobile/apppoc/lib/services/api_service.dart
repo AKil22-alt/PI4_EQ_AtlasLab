@@ -20,9 +20,11 @@ class ApiException implements Exception {
 
 class ApiService {
   /// URL base centralizada do backend Django REST Framework.
+  /// - Produção (Railway): 'https://backend-integrador-production.up.railway.app/api'
   /// - Local / Emulador ou dispositivo Android via `adb reverse tcp:8000 tcp:8000`:
   ///   'http://127.0.0.1:8000/api'
-  static const String defaultBaseUrl = 'http://127.0.0.1:8000/api';
+  static const String defaultBaseUrl =
+      'https://backend-integrador-production.up.railway.app/api';
   static String baseUrl = defaultBaseUrl;
 
   static const String _tokenStorageKey = 'atlaslab_token';
@@ -233,7 +235,10 @@ class ApiService {
 
   /// Lista todos os ativos em `GET /api/ativos/`, percorrendo páginas DRF (`results`/`next`)
   /// ou tratando resposta em formato `List`.
-  Future<List<PatrimonioModel>> listarAtivos({String? search}) async {
+  Future<List<PatrimonioModel>> listarAtivos({
+    String? search,
+    int? salaId,
+  }) async {
     final ativos = <PatrimonioModel>[];
     var page = 1;
     var hasNext = true;
@@ -241,6 +246,7 @@ class ApiService {
     while (hasNext && page <= 200) {
       final queryParams = <String, String>{
         'page': '$page',
+        if (salaId != null) 'sala': '$salaId',
         if (search != null && search.trim().isNotEmpty)
           'search': search.trim(),
       };
@@ -277,6 +283,72 @@ class ApiService {
     }
 
     return ativos;
+  }
+
+  /// Lista os laboratórios cadastrados em `GET /api/salas/`.
+  Future<List<SalaLabDetalhes>> listarSalas({String? search}) async {
+    final salas = <SalaLabDetalhes>[];
+    var page = 1;
+    var hasNext = true;
+
+    while (hasNext && page <= 200) {
+      final queryParams = <String, String>{
+        'page': '$page',
+        if (search != null && search.trim().isNotEmpty)
+          'search': search.trim(),
+      };
+      final query = Uri(queryParameters: queryParams).query;
+      final resp = await _enviar('GET', 'salas/?$query');
+      final corpo = _decodificarCorpo(resp);
+
+      if (corpo is List) {
+        salas.addAll(corpo.whereType<Map>().map(
+              (item) => SalaLabDetalhes.fromJson(
+                Map<String, dynamic>.from(item),
+              ),
+            ));
+        hasNext = false;
+      } else if (corpo is Map) {
+        final results = corpo['results'];
+        if (results is List) {
+          salas.addAll(results.whereType<Map>().map(
+                (item) => SalaLabDetalhes.fromJson(
+                  Map<String, dynamic>.from(item),
+                ),
+              ));
+        }
+        final next = corpo['next'];
+        hasNext = next != null && next.toString().trim().isNotEmpty;
+        page += 1;
+      } else {
+        hasNext = false;
+      }
+    }
+
+    return salas;
+  }
+
+  /// Registra a movimentação e atualiza o laboratório atual do ativo no backend.
+  Future<void> movimentarAtivo({
+    required int ativoId,
+    required int salaId,
+    required DateTime dataMovimentacao,
+    required String justificativa,
+  }) async {
+    final dataUtc = DateTime.utc(
+      dataMovimentacao.year,
+      dataMovimentacao.month,
+      dataMovimentacao.day,
+    );
+    await _enviar(
+      'POST',
+      'ativos/$ativoId/movimentar/',
+      dados: {
+        'sala_id': salaId,
+        'justificativa': justificativa.trim(),
+        'previsao_data_hora': dataUtc.toIso8601String(),
+      },
+    );
   }
 
   /// Consulta `GET /api/ativos/` (percorrendo páginas se necessário) e localiza o ativo

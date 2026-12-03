@@ -3,6 +3,7 @@ import 'package:apppoc/screen/login_screen.dart';
 import 'package:apppoc/services/api_service.dart';
 import 'package:apppoc/ui/_core/app_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 class SplashScreen extends StatefulWidget {
   final ApiService? api;
@@ -222,8 +223,8 @@ class _SplashScreenState extends State<SplashScreen> {
                           ),
                         ],
                       ),
-                      child: Image.asset(
-                        'assets/images/logo.png',
+                      child: SvgPicture.asset(
+                        'assets/images/logo.svg',
                         fit: BoxFit.contain,
                       ),
                     ),
