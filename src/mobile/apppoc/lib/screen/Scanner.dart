@@ -533,7 +533,7 @@ class _QRScannerPageState extends State<QRScannerPage> {
 
   Widget _buildControles3dTopo(PatrimonioModel ativo, String modelo3d) {
     final tipoModelo =
-        modelo3d.contains('computador') ? 'Computador 3D' : 'Monitor 3D';
+        modelo3d.contains('desktop') ? 'Desktop 3D' : 'Monitor 3D';
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,

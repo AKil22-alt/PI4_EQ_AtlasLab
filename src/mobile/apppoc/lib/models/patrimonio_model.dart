@@ -150,14 +150,18 @@ class PatrimonioModel {
   /// Nome do grupo do ativo
   String get grupoNome => grupoDetalhes?.nome ?? '';
 
-  /// Resolve o caminho do modelo 3D `.glb` com base no nome normalizado (minúsculas e sem acentos)
+  /// Modelos 3D disponíveis para AR, indexados pela palavra-chave do nome do ativo.
+  static const _modelos3d = {
+    'desktop': 'assets/models3d/desktop.glb',
+    'monitor': 'assets/models3d/monitor.glb',
+  };
+
+  /// Resolve o caminho do modelo 3D `.glb` com base no nome normalizado
+  /// (minúsculas e sem acentos). Apenas Desktop e Monitor possuem AR.
   String? get modelo3dAsset {
     final nomeNormalizado = normalizarTexto(nome);
-    if (nomeNormalizado.contains('computador')) {
-      return 'assets/models3d/computador.glb';
-    }
-    if (nomeNormalizado.contains('monitor')) {
-      return 'assets/models3d/monitor.glb';
+    for (final MapEntry(key: palavra, value: asset) in _modelos3d.entries) {
+      if (nomeNormalizado.contains(palavra)) return asset;
     }
     return null;
   }

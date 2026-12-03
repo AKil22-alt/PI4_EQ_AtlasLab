@@ -6,8 +6,10 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:apppoc/models/patrimonio_model.dart';
 import 'package:apppoc/screen/Home.dart';
+import 'package:apppoc/screen/OrdersScreen.dart';
 import 'package:apppoc/screen/Scanner.dart';
 import 'package:apppoc/services/api_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   test('PatrimonioModel parses dados.json correctly', () {
@@ -94,37 +96,103 @@ void main() {
   });
 
   group('TelaHome Tests', () {
-    testWidgets('TelaHome exibe mensagem de boas-vindas e identificação do AtlasLab', (WidgetTester tester) async {
-      await tester.pumpWidget(const MaterialApp(home: TelaHome()));
+    http.Response jsonResponse(Object corpo, [int status = 200]) => http.Response(
+          jsonEncode(corpo),
+          status,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
 
-      expect(
-        find.byWidgetPredicate(
-          (widget) =>
-              widget is Image &&
-              widget.image is AssetImage &&
-              (widget.image as AssetImage).assetName ==
-                  'assets/images/logo-atlaslab-semfundo.png',
-        ),
-        findsOneWidget,
+    final ordemJson = {
+      'id_ordem': 1,
+      'titulo': 'Mecânica',
+      'descricao': 'Manutenção preventiva da centrífuga CT-02',
+      'data_hora': DateTime.now().toUtc().toIso8601String(),
+      'data_termino': null,
+      'status': 'ABERTA',
+      'responsavel_detalhes': {'id_user': 3, 'nome': 'Eduardo'},
+      'usuarios_detalhes': [
+        {'id_user': 3, 'nome': 'Eduardo'},
+      ],
+      'salas_detalhes': [
+        {'id_sala': 7, 'nome': 'B-101'},
+      ],
+    };
+
+    final movimentacaoJson = {
+      'id_mov': 9,
+      'data_hora': DateTime.now().toUtc().toIso8601String(),
+      'usuario_detalhes': {'id_user': 2, 'nome': 'Guilherme'},
+      'ativo_detalhes': {'id_ativos': 5, 'nome': 'Monitor Dell 24'},
+    };
+
+    MockClient clientePadrao({void Function(http.Request)? aoCriar}) =>
+        MockClient((request) async {
+          switch (request.url.path) {
+            case '/api/auth/login/':
+              return jsonResponse({
+                'token': 'tk',
+                'usuario': {'id_user': 3, 'nome': 'Thainara Souza', 'cargo': 'TEC'},
+              });
+            case '/api/ordens-servico/':
+              if (request.method == 'POST') {
+                aoCriar?.call(request);
+                return jsonResponse({...ordemJson, 'id_ordem': 15}, 201);
+              }
+              return jsonResponse([ordemJson]);
+            case '/api/movimentacoes/':
+              return jsonResponse({'results': [movimentacaoJson], 'next': null});
+            case '/api/grupos/':
+              return jsonResponse([
+                {'id_grupo_a': 1, 'setor': 'Mecânica'},
+              ]);
+            case '/api/salas/':
+              return jsonResponse([
+                {'id_sala': 7, 'nome': 'B-101', 'numero_ta': 101, 'localizacao': 'B-101'},
+              ]);
+          }
+          return jsonResponse({'detail': 'não encontrado'}, 404);
+        });
+
+    Future<ApiService> apiLogada(MockClient client) async {
+      SharedPreferences.setMockInitialValues({});
+      final api = ApiService(baseUrl: 'http://teste/api', client: client);
+      await api.login('t@t.com', 'senha-segura');
+      return api;
+    }
+
+    testWidgets('TelaHome exibe saudação e atalhos principais', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: TelaHome(nomeUsuario: 'Thainara Souza')),
       );
-      expect(find.text('Bem-vindo!'), findsOneWidget);
+
+      expect(find.text('Thainara'), findsOneWidget);
+      expect(find.text('Minhas ordens'), findsOneWidget);
+      expect(find.text('Laboratórios'), findsOneWidget);
+      expect(find.text('Escanear'), findsWidgets);
+      expect(find.text('Reporte'), findsOneWidget);
+      expect(find.text('Últimas Atividades'), findsOneWidget);
     });
 
-    testWidgets('TelaHome exibe botões principais: Minhas ordens, Laboratórios, Escanear e Reporte', (WidgetTester tester) async {
-      await tester.pumpWidget(const MaterialApp(home: TelaHome()));
+    testWidgets('TelaHome carrega atividades da API e permite pesquisar', (tester) async {
+      final api = await tester.runAsync(() => apiLogada(clientePadrao()));
 
-      // Verifica botões de acesso rápido e navbar inferior
-      expect(find.text('Minhas ordens'), findsWidgets);
-      expect(find.text('Laboratórios'), findsWidgets);
-      expect(find.text('Escanear'), findsWidgets);
-      expect(find.text('Reporte'), findsWidgets);
-      expect(find.text('Início'), findsOneWidget);
+      await tester.pumpWidget(MaterialApp(home: TelaHome(api: api)));
+      await tester.pumpAndSettle();
 
-      // Verifica ícones
-      expect(find.byIcon(Icons.assignment_rounded), findsWidgets);
-      expect(find.byIcon(Icons.science_rounded), findsWidgets);
-      expect(find.byIcon(Icons.qr_code_scanner_rounded), findsWidgets);
-      expect(find.byIcon(Icons.report_problem_rounded), findsWidgets);
+      expect(find.text('Eduardo criou a OS 00001'), findsOneWidget);
+      expect(find.text('Guilherme movimentou Monitor Dell 24'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'Monitor');
+      await tester.pumpAndSettle();
+      expect(find.text('Eduardo criou a OS 00001'), findsNothing);
+      expect(find.text('Guilherme movimentou Monitor Dell 24'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'inexistente_xyz');
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Nenhuma atividade encontrada com "inexistente_xyz"'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('botão Laboratórios navega para a tela conectada à API', (tester) async {
@@ -132,54 +200,81 @@ void main() {
         baseUrl: 'http://teste/api',
         client: MockClient((request) async {
           expect(request.url.path, '/api/salas/');
-          return http.Response(
-            jsonEncode([
-              {
-                'id_sala': 7,
-                'nome': 'Lab B-111',
-                'numero_ta': 111,
-                'localizacao': 'B-111',
-              },
-            ]),
-            200,
-            headers: {'content-type': 'application/json; charset=utf-8'},
-          );
+          return jsonResponse([
+            {'id_sala': 7, 'nome': 'Lab B-111', 'numero_ta': 111, 'localizacao': 'B-111'},
+          ]);
         }),
       );
       await tester.pumpWidget(MaterialApp(home: TelaHome(api: api)));
 
-      final botaoLaboratorios = find.text('Laboratórios').first;
-      await tester.ensureVisible(botaoLaboratorios);
-      await tester.tap(botaoLaboratorios);
+      await tester.tap(find.text('Laboratórios'));
       await tester.pumpAndSettle();
 
       expect(find.text('Pesquisar laboratório'), findsOneWidget);
       expect(find.text('Lab B-111'), findsOneWidget);
-      expect(find.text('Ver Ativos'), findsOneWidget);
     });
 
-    testWidgets('TelaHome exibe seção de últimas atividades e permite pesquisar', (WidgetTester tester) async {
-      await tester.pumpWidget(const MaterialApp(home: TelaHome()));
+    testWidgets('OrdersScreen lista ordens e exibe detalhes', (tester) async {
+      final api = await tester.runAsync(() => apiLogada(clientePadrao()));
 
-      expect(find.text('Últimas Atividades'), findsOneWidget);
-      expect(find.text('Scan de Monitor Dell 24'), findsOneWidget);
-      expect(find.text('Ordem de Serviço #1042'), findsOneWidget);
-
-      final campoPesquisa = find.byType(TextField);
-      expect(campoPesquisa, findsOneWidget);
-
-      // Filtra por 'Monitor'
-      await tester.enterText(campoPesquisa, 'Monitor');
+      await tester.pumpWidget(MaterialApp(home: OrdersScreen(api: api!)));
       await tester.pumpAndSettle();
 
-      expect(find.text('Scan de Monitor Dell 24'), findsOneWidget);
-      expect(find.text('Ordem de Serviço #1042'), findsNothing);
+      expect(find.text('Ordens de Serviço'), findsOneWidget);
+      expect(find.text('00001'), findsOneWidget);
+      expect(find.text('Mecânica'), findsOneWidget);
+      expect(find.text('Aberto'), findsOneWidget);
 
-      // Filtra por termo inexistente
-      await tester.enterText(campoPesquisa, 'inexistente_xyz');
+      await tester.tap(find.byIcon(Icons.visibility_outlined));
       await tester.pumpAndSettle();
 
-      expect(find.text('Nenhuma atividade encontrada com "inexistente_xyz"'), findsOneWidget);
+      expect(find.text('Detalhes da OS'), findsOneWidget);
+      expect(find.text('B-101'), findsOneWidget);
+      expect(find.text('Executar'), findsOneWidget);
+    });
+
+    testWidgets('OrderFormScreen cria OS enviando os campos ao backend', (tester) async {
+      Map<String, dynamic>? enviado;
+      final api = await tester.runAsync(
+        () => apiLogada(
+          clientePadrao(aoCriar: (request) => enviado = jsonDecode(request.body)),
+        ),
+      );
+
+      await tester.pumpWidget(MaterialApp(home: OrderFormScreen(api: api!)));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Criar Ordem de Serviço'), findsOneWidget);
+
+      await tester.tap(
+        find.byWidgetPredicate((w) => w is DropdownButtonFormField<String>),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mecânica').last);
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byWidgetPredicate((w) => w is DropdownButtonFormField<int>),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('B-101').last);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextFormField), 'Limpeza do rotor');
+      await tester.scrollUntilVisible(
+        find.text('Criar'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Criar'));
+      await tester.pumpAndSettle();
+
+      expect(enviado, isNotNull);
+      expect(enviado!['titulo'], 'Mecânica');
+      expect(enviado!['descricao'], 'Limpeza do rotor');
+      expect(enviado!['sala_ids'], [7]);
+      expect(enviado!['status'], 'ABERTA');
+      expect(enviado!['responsavel'], 3);
     });
   });
 
@@ -187,7 +282,7 @@ void main() {
     test('mapeia campos do AtivoSerializer e resolve modelos 3D com normalização de acentos', () {
       final computador = PatrimonioModel.fromJson({
         'id_ativos': 15,
-        'nome': 'Micro-Computador Ágil Lab',
+        'nome': 'Micro-Desktop Ágil Lab',
         'qr_code': 'ATLASLAB-PC15',
         'status': true,
         'descricao': 'Desktop de análise',
@@ -203,7 +298,7 @@ void main() {
       expect(computador.salaOrigemNome, 'Depósito');
       expect(computador.salaAtualNome, 'Lab Informática 02');
       expect(computador.grupoNome, 'Estações de Trabalho');
-      expect(computador.modelo3dAsset, 'assets/models3d/computador.glb');
+      expect(computador.modelo3dAsset, 'assets/models3d/desktop.glb');
 
       final monitor = PatrimonioModel.fromJson({
         'id_ativos': 16,
@@ -226,10 +321,10 @@ void main() {
       expect(outro.modelo3dAsset, isNull);
     });
 
-    testWidgets('QRScannerPage exibe modelo 3D, controles e card de verificação para Computador', (tester) async {
+    testWidgets('QRScannerPage exibe modelo 3D, controles e card de verificação para Desktop', (tester) async {
       final computador = PatrimonioModel.fromJson({
         'id_ativos': 15,
-        'nome': 'Computador Dell OptiPlex',
+        'nome': 'Desktop Dell OptiPlex',
         'qr_code': 'ATLASLAB-PC15',
         'status': true,
         'local_atual_detalhes': {'id_sala': 4, 'nome': 'Lab B-101'},
@@ -248,10 +343,10 @@ void main() {
       await tester.pump();
 
       expect(
-        find.text('3D:assets/models3d/computador.glb:1.00:true'),
+        find.text('3D:assets/models3d/desktop.glb:1.00:true'),
         findsOneWidget,
       );
-      expect(find.text('Computador Dell OptiPlex'), findsOneWidget);
+      expect(find.text('Desktop Dell OptiPlex'), findsOneWidget);
       expect(find.text('QR: ATLASLAB-PC15'), findsOneWidget);
       expect(find.text('Lab B-101'), findsOneWidget);
       expect(find.text('Computadores'), findsOneWidget);
@@ -261,7 +356,7 @@ void main() {
       await tester.tap(find.byTooltip('Aumentar modelo 3D'));
       await tester.pump();
       expect(
-        find.text('3D:assets/models3d/computador.glb:1.15:true'),
+        find.text('3D:assets/models3d/desktop.glb:1.15:true'),
         findsOneWidget,
       );
     });

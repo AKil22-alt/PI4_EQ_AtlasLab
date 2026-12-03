@@ -7,15 +7,15 @@ abstract class AppTheme {
     useMaterial3: true,
     scaffoldBackgroundColor: AppColors.backgroundColor,
     colorScheme: const ColorScheme.light(
-      primary: Color.fromARGB(255, 201, 0, 0),
-      secondary: Color.fromARGB(255, 247, 96, 96),
+      primary: AppColors.mainColor,
+      secondary: AppColors.mainColorLight,
       surface: AppColors.backgroundColor,
       onPrimary: AppColors.textOnMain,
       onSecondary: AppColors.textPrimary,
       onSurface: AppColors.textPrimary,
     ),
     appBarTheme: const AppBarTheme(
-      backgroundColor: Color.fromARGB(255, 100, 5, 5),
+      backgroundColor: AppColors.mainColorDark,
       foregroundColor: AppColors.textOnMain,
       elevation: 0,
       centerTitle: true,

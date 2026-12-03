@@ -240,7 +240,7 @@ void main() {
               'results': [
                 {
                   'id_ativos': 2,
-                  'nome': 'Computador Workstation',
+                  'nome': 'Desktop Workstation',
                   'qr_code': 'ATLASLAB-BBB222',
                   'status': false,
                   'descricao': 'PC de bancada',
@@ -270,10 +270,10 @@ void main() {
       final encontradoQr =
           await api.buscarAtivoPorQrCode('ATLASLAB-BBB222');
       expect(encontradoQr, isNotNull);
-      expect(encontradoQr!.nome, 'Computador Workstation');
+      expect(encontradoQr!.nome, 'Desktop Workstation');
       expect(encontradoQr.salaAtualNome, 'Lab C-202');
       expect(encontradoQr.grupoNome, 'Computadores');
-      expect(encontradoQr.modelo3dAsset, 'assets/models3d/computador.glb');
+      expect(encontradoQr.modelo3dAsset, 'assets/models3d/desktop.glb');
 
       final encontradoId = await api.buscarAtivoPorQrCode('1');
       expect(encontradoId, isNotNull);
@@ -499,9 +499,9 @@ void main() {
       await tester.tap(botaoEntrar);
       await tester.pumpAndSettle();
 
-      // Confirma que foi para a TelaHome e exibe a saudação com o nome
+      // Confirma que foi para a TelaHome e exibe a saudação com o primeiro nome
       expect(find.byType(TelaHome), findsOneWidget);
-      expect(find.text('Bem-vindo, Mariana Silva!'), findsOneWidget);
+      expect(find.text('Mariana'), findsOneWidget);
     });
   });
 }

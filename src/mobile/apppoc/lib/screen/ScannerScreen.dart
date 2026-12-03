@@ -25,7 +25,6 @@ class ScannerScreen extends StatefulWidget {
 class _ScannerScreenState extends State<ScannerScreen> {
   String? _ultimoConteudo;
   PatrimonioModel? _ativoSelecionado;
-  bool _mostrarJsonBruto = false;
   bool _carregandoAtivos = false;
   String? _erroAtivos;
   List<PatrimonioModel> _ativos = const [];
@@ -103,7 +102,6 @@ class _ScannerScreenState extends State<ScannerScreen> {
         _ativoSelecionado = resultado;
         _ultimoConteudo =
             const JsonEncoder.withIndent('    ').convert(resultado.toJson());
-        _mostrarJsonBruto = false;
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -123,7 +121,6 @@ class _ScannerScreenState extends State<ScannerScreen> {
       setState(() {
         _ultimoConteudo = resultado;
         _ativoSelecionado = PatrimonioModel.tryParse(resultado);
-        _mostrarJsonBruto = false;
       });
     }
   }
@@ -133,7 +130,6 @@ class _ScannerScreenState extends State<ScannerScreen> {
       _ativoSelecionado = item;
       _ultimoConteudo =
           const JsonEncoder.withIndent('    ').convert(item.toJson());
-      _mostrarJsonBruto = false;
     });
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -182,7 +178,6 @@ class _ScannerScreenState extends State<ScannerScreen> {
               onPressed: () => setState(() {
                 _ultimoConteudo = null;
                 _ativoSelecionado = null;
-                _mostrarJsonBruto = false;
               }),
               icon: const Icon(Icons.refresh_rounded,
                   color: AppColors.textOnMain),
@@ -517,93 +512,29 @@ class _ScannerScreenState extends State<ScannerScreen> {
                     value: item.manutencao,
                   ),
                 ],
-                if (item.possuiModelo3d) ...[
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.mainColorDark,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      onPressed: () => _abrirLeitor(ativoInicial: item),
-                      icon: const Icon(Icons.view_in_ar_rounded),
-                      label: const Text(
-                        'Visualizar Modelo 3D na Câmera',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
 
-          // Seção expansível para ver o JSON original
-          if (_ultimoConteudo != null)
+          // Botão de AR: disponível apenas para ativos com modelo 3D (Desktop e Monitor)
+          if (item.possuiModelo3d)
             Padding(
-              padding: const EdgeInsets.only(left: 18, right: 18, bottom: 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: () {
-                      setState(() {
-                        _mostrarJsonBruto = !_mostrarJsonBruto;
-                      });
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            _mostrarJsonBruto
-                                ? Icons.keyboard_arrow_up_rounded
-                                : Icons.code_rounded,
-                            color: AppColors.mainColor,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            _mostrarJsonBruto
-                                ? 'Ocultar JSON'
-                                : 'Ver JSON Bruto',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.mainColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.mainColor,
+                  foregroundColor: AppColors.textOnMain,
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  if (_mostrarJsonBruto) ...[
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppColors.borderCard),
-                      ),
-                      child: SelectableText(
-                        _ultimoConteudo!,
-                        style: const TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 12,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
+                ),
+                onPressed: () => _abrirLeitor(ativoInicial: item),
+                icon: const Icon(Icons.view_in_ar_rounded),
+                label: const Text(
+                  'Abrir AR',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
               ),
             ),
         ],

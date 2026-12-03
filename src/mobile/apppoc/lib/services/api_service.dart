@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:apppoc/models/ordem_servico_model.dart';
 import 'package:apppoc/models/patrimonio_model.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -378,6 +379,112 @@ class ApiService {
     }
 
     return null;
+  }
+
+  // ===========================================================================
+  // Ordens de Serviço, atividades e reportes
+  // ===========================================================================
+
+  int? get usuarioLogadoId {
+    final id = _usuarioLogado?['id_user'];
+    return id is int ? id : int.tryParse(id?.toString() ?? '');
+  }
+
+  String? get cargoUsuarioLogado => _usuarioLogado?['cargo']?.toString();
+
+  /// Colaboradores (CLB) só podem criar OS; editar/alterar status exige TEC ou ADM.
+  bool get podeGerenciarOrdens =>
+      cargoUsuarioLogado != null && cargoUsuarioLogado != 'CLB';
+
+  /// Lista as OS visíveis ao usuário em `GET /api/ordens-servico/`.
+  Future<List<OrdemServico>> listarOrdensServico({String? search}) async {
+    final itens = await _listarPaginado(
+      'ordens-servico/',
+      filtros: {
+        if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+      },
+    );
+    return itens.map(OrdemServico.fromJson).toList();
+  }
+
+  /// Cria uma OS em `POST /api/ordens-servico/`.
+  Future<OrdemServico> criarOrdemServico(OrdemServicoForm form) async {
+    final resp = await _enviar('POST', 'ordens-servico/', dados: form.toJson());
+    return OrdemServico.fromJson(_decodificarCorpo(resp) as Map<String, dynamic>);
+  }
+
+  /// Edita uma OS em `PATCH /api/ordens-servico/{id}/`.
+  Future<OrdemServico> editarOrdemServico(int id, OrdemServicoForm form) =>
+      _atualizarOrdem(id, form.toJson());
+
+  /// Altera o status da OS. Para concluir, o backend exige `descricao_conclusao`.
+  Future<OrdemServico> alterarStatusOrdem(
+    int id,
+    StatusOrdem status, {
+    String? descricaoConclusao,
+  }) =>
+      _atualizarOrdem(id, {
+        'status': status.valorApi,
+        if (descricaoConclusao != null)
+          'descricao_conclusao': descricaoConclusao.trim(),
+        if (status == StatusOrdem.concluida)
+          'data_termino': DateTime.now().toIso8601String().substring(0, 10),
+      });
+
+  Future<OrdemServico> _atualizarOrdem(int id, Map<String, dynamic> dados) async {
+    final resp = await _enviar('PATCH', 'ordens-servico/$id/', dados: dados);
+    return OrdemServico.fromJson(_decodificarCorpo(resp) as Map<String, dynamic>);
+  }
+
+  /// Setores distintos cadastrados nos grupos de ativos (`GET /api/grupos/`).
+  Future<List<String>> listarSetores() async {
+    final grupos = await _listarPaginado('grupos/');
+    final setores = grupos
+        .map((grupo) => grupo['setor']?.toString().trim() ?? '')
+        .where((setor) => setor.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+    return setores;
+  }
+
+  /// Primeira página de movimentações (`GET /api/movimentacoes/`), mais recentes primeiro.
+  Future<List<Map<String, dynamic>>> listarMovimentacoesRecentes() =>
+      _listarPaginado('movimentacoes/', maxPaginas: 1);
+
+  /// Registra um reporte de defeito em `POST /api/denuncias/`.
+  Future<void> enviarReporte({
+    required String descricao,
+    String classificacao = 'Defeito',
+  }) async {
+    await _enviar('POST', 'denuncias/', dados: {
+      'descricao': descricao.trim(),
+      'classificacao': classificacao,
+    });
+  }
+
+  /// Percorre respostas paginadas do DRF (`results`/`next`) ou listas simples.
+  Future<List<Map<String, dynamic>>> _listarPaginado(
+    String caminho, {
+    Map<String, String> filtros = const {},
+    int maxPaginas = 200,
+  }) async {
+    final itens = <Map<String, dynamic>>[];
+    for (var pagina = 1; pagina <= maxPaginas; pagina++) {
+      final query = Uri(queryParameters: {'page': '$pagina', ...filtros}).query;
+      final corpo = _decodificarCorpo(await _enviar('GET', '$caminho?$query'));
+
+      final resultados = corpo is Map ? corpo['results'] : corpo;
+      if (resultados is List) {
+        itens.addAll(resultados.whereType<Map>().map(Map<String, dynamic>.from));
+      }
+
+      final temProxima = corpo is Map &&
+          corpo['next'] != null &&
+          corpo['next'].toString().trim().isNotEmpty;
+      if (!temProxima) break;
+    }
+    return itens;
   }
 
   /// Envia requisições autenticadas para os endpoints da API com `Authorization: Token <token>`
